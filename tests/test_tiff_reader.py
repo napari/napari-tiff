@@ -35,6 +35,21 @@ def add_images_to_viewer(viewer: ViewerModel, layer_data_list: list[LayerDataTup
     for layer_data in layer_data_list:
         viewer.add_image(layer_data[0], **layer_data[1])
 
+@pytest.mark.parametrize("multichannel", [False, True])
+def test_ome_contrast_from_data(tmp_path, multichannel):
+    """A uint16 container can hold a much narrower range in each channel."""
+    data = np.arange(1024, dtype=np.uint16).reshape(32, 32)
+    expected = [[0, 1023]]
+    if multichannel:
+        data = np.stack([data, data + 2048])
+        expected.append([2048, 3071])
+
+    viewer = ViewerModel()
+    with example_data_ometiff(tmp_path, data) as tif:
+        add_images_to_viewer(viewer, tifffile_reader(tif))
+    assert [list(layer.contrast_limits) for layer in viewer.layers] == expected
+
+
 def test_get_reader_pass():
     """Test None is returned if file format is not recognized."""
     reader = napari_get_reader("fake.file")

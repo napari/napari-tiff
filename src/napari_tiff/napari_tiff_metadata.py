@@ -404,7 +404,6 @@ def get_ome_tiff_metadata(tif: TiffFile) -> dict[str, Any]:
 
     series = tif.series[0]
     shape = series.shape
-    dtype = series.dtype
     axes = series.axes.lower().replace("s", "c")
 
     pixel_size, units = get_scale_and_units_from_ome(pixels, axes, shape)
@@ -427,7 +426,6 @@ def get_ome_tiff_metadata(tif: TiffFile) -> dict[str, Any]:
         channel_axis = None
 
     names = []
-    contrast_limits = []
     colormaps = []
     blendings = []
     visibles = []
@@ -451,22 +449,14 @@ def get_ome_tiff_metadata(tif: TiffFile) -> dict[str, Any]:
         blending = "additive"
         visible = True
 
-        if dtype.kind == "f":
-            contrast_limit = None
-        else:
-            info = numpy.iinfo(dtype)
-            contrast_limit = (info.min, info.max)
-
         if len(channels) > 1:
             names.append(name)
             blendings.append(blending)
-            contrast_limits.append(contrast_limit)
             colormaps.append(colormap)
             visibles.append(visible)
         else:
             names = name
             blendings = blending
-            contrast_limits = contrast_limit
             colormaps = colormap
             visibles = visible
 
@@ -481,7 +471,8 @@ def get_ome_tiff_metadata(tif: TiffFile) -> dict[str, Any]:
         name=names,
         scale=scale,
         colormap=colormaps,
-        contrast_limits=contrast_limits,
+        # Let napari infer each channel's range from the data, not the storage dtype.
+        contrast_limits=None,
         blending=blendings,
         visible=visibles,
         units=units or None,

@@ -1,6 +1,11 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 import dask.array as da
+import tifffile
+import yaml
+from tifffile import TIFF
 
 import pint
 from napari.layers import Image
@@ -39,6 +44,45 @@ def test_get_reader_pass():
     """Test None is returned if file format is not recognized."""
     reader = napari_get_reader("fake.file")
     assert reader is None
+
+# Extensions already covered by the other reader tests in this file.
+ALREADY_COVERED_EXTENSIONS = {"tif", "tiff", "ome.tif"}
+
+
+@pytest.mark.parametrize(
+    "extension",
+    sorted(set(TIFF.FILE_EXTENSIONS) - ALREADY_COVERED_EXTENSIONS),
+)
+def test_reader_recognized_extensions(tmp_path, extension):
+    """Test every other tifffile-recognized extension is read back.
+
+    A plain TIFF payload is written under each extension (several of
+    these formats, e.g. SVS and NDPI, cannot be written by tifffile),
+    which exercises the extension dispatch in ``napari_get_reader``
+    and the read-back of the data for each recognized format.
+    """
+    original_data = np.arange(100, dtype=np.uint8).reshape(10, 10)
+    filepath = str(tmp_path / f"example_data.{extension}")
+    tifffile.imwrite(filepath, original_data)
+
+    reader = napari_get_reader(filepath)
+    assert reader is reader_function
+
+    layer_data_list = reader(filepath)
+    assert isinstance(layer_data_list, list) and len(layer_data_list) > 0
+    assert_array_equal(layer_data_list[0][0], original_data)
+
+
+def test_manifest_covers_recognized_extensions():
+    """Test the plugin manifest lists every tifffile-recognized extension."""
+    manifest_path = (
+        Path(__file__).parent.parent / "src" / "napari_tiff" / "napari.yaml"
+    )
+    manifest = yaml.safe_load(manifest_path.read_text())
+    patterns = manifest["contributions"]["readers"][0]["filename_patterns"]
+    manifest_extensions = {pattern.removeprefix("*.") for pattern in patterns}
+
+    assert set(TIFF.FILE_EXTENSIONS) <= manifest_extensions
 
 
 @pytest.mark.parametrize(

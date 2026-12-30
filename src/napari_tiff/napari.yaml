@@ -34,3 +34,4 @@ contributions:
     - '*.tf2'
     - '*.btf'
     - '*.eer'
+    - '*.avs'
